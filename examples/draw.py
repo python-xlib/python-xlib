@@ -1,8 +1,8 @@
 #!/usr/bin/python
 #
-# $Id: draw.py,v 1.2 2000-08-07 10:30:20 petli Exp $
+# $Id: draw.py,v 1.3 2000-08-08 09:47:47 petli Exp $
 #
-# examples/draw.py -- protocol test application.
+# examples/draw.py -- high-level xlib test application.
 #
 #    Copyright (C) 2000 Peter Liljenberg <petli@ctrl-c.liu.se>
 #
@@ -27,9 +27,7 @@ import os
 # Change path so we find Xlib
 sys.path.insert(1, os.path.join(sys.path[0], '..'))
 
-from Xlib import X
-from Xlib.protocol import display
-from Xlib.protocol.request import *
+from Xlib import X, display
 
 # Application window (only one)
 class Window:
@@ -38,44 +36,33 @@ class Window:
 	self.objects = []
 
 	# Find which screen to open the window on
-	self.screen = self.d.info.roots[self.d.default_screen]
+	self.screen = self.d.screen()
+	
+	self.window = self.screen.root.create_window(
+	    50, 50, 300, 200, 2,
+	    self.screen.root_depth,
+	    X.InputOutput,
+	    X.CopyFromParent,
 
-	# Allocate ids to the window and gc
-	self.window = self.d.allocate_resource_id()
-	self.gc = self.d.allocate_resource_id()
-
-	# Create a window
-	CreateWindow(self.d, None,
-		     self.screen.root_depth,
-		     self.window,
-		     self.screen.root,
-		     50, 50, 300, 200, 2,
-		     X.InputOutput,
-		     X.CopyFromParent,
-
-		     # special attribute values
-		     background_pixel = self.screen.white_pixel,
-		     event_mask = (X.ExposureMask |
-				   X.StructureNotifyMask |
-				   X.ButtonPressMask |
-				   X.ButtonReleaseMask |
-				   X.Button1MotionMask),
-		     colormap = X.CopyFromParent)
-
-	# Create a gc for drawing
-	CreateGC(self.d, None,
-		 self.gc,
-		 self.window,
-
-		 # special attribute values
-		 foreground = self.screen.black_pixel,
-		 background = self.screen.white_pixel)
+	    # special attribute values
+	    background_pixel = self.screen.white_pixel,
+	    event_mask = (X.ExposureMask |
+			  X.StructureNotifyMask |
+			  X.ButtonPressMask |
+			  X.ButtonReleaseMask |
+			  X.Button1MotionMask),
+	    colormap = X.CopyFromParent,
+	    )
+	    
+	self.gc = self.window.create_gc(
+	    foreground = self.screen.black_pixel,
+	    background = self.screen.white_pixel,
+	    )
 
 	# Map the window, making it visible
-	MapWindow(self.d, None, self.window)
+	self.window.map()
 
     # Main loop, handling events
-    
     def loop(self):
 	current = None
 	while 1:
@@ -127,12 +114,9 @@ class Movement:
 	# Find all the mouse coordinates since the
 	# last event received
 	
-	r = GetMotionEvents(self.win.d,
-			    window = self.win.window,
-			    start = self.time,
-			    stop = ev.time)
+	events = self.win.window.get_motion_events(self.time, ev.time)
 
-	if not r.events:
+	if not events:
 	    return
 
 	# Record the previous last coordinate, and append
@@ -143,11 +127,9 @@ class Movement:
 	# Discard the first coordinate if that is identical to
 	# the last recorded coordinate
 
-	pos = r.events[0]
+	pos = events[0]
 	if (pos.x, pos.y) == self.lines[-1]:
-	    events = r.events[1:]
-	else:
-	    events = r.events
+	    events = events[1:]
 
 	# Append all coordinates
 	for pos in events:
@@ -172,11 +154,9 @@ class Movement:
 	    self.lines.append((ev.event_x, ev.event_y))
 	
 	# Draw a line between the new coordinates
-	PolyLine(self.win.d, None,
-		 X.CoordModeOrigin,
-		 self.win.window,
-		 self.win.gc,
-		 self.lines[firstline:])
+	self.win.window.poly_line(self.win.gc,
+				  X.CoordModeOrigin,
+				  self.lines[firstline:])
 
 	self.time = ev.time
 
@@ -199,11 +179,9 @@ class Movement:
 	    self.first.draw()
 	    if self.last:
 		# Redraw all the lines
-		PolyLine(self.win.d, None,
-			 X.CoordModeOrigin,
-			 self.win.window,
-			 self.win.gc,
-			 self.lines)
+		self.win.window.poly_line(self.win.gc,
+					  X.CoordModeOrigin,
+					  self.lines)
 		self.last.draw()
 		
 	
@@ -217,15 +195,12 @@ class Romboid:
 
     def draw(self):
 	# Draw the segments of the romboid
-	PolyLine(self.win.d, None,
-		 X.CoordModePrevious,
-		 self.win.window,
-		 self.win.gc,
-		 [(self.x, self.y - 5),
-		  (5, 5),
-		  (-5, 5),
-		  (-5, -5),
-		  (5, -5)])
+	self.win.window.poly_line(self.win.gc, X.CoordModePrevious,
+				  [(self.x, self.y - 5),
+				   (5, 5),
+				   (-5, 5),
+				   (-5, -5),
+				   (5, -5)])
 
 
 if __name__ == '__main__':
