@@ -157,8 +157,15 @@ RandR_ModeInfo = rq.Struct(
 
 RandR_Rates = rq.Struct(
         rq.LengthOf('rates', 2),
-        rq.List('rates', rq.Card16Obj)
+        rq.List('rates', rq.Card16Obj, pad = 0)
         )
+
+
+class _RatesList(rq.List):
+    def parse_binary_value(self, data, display, length, format):
+        if not data:
+            return [], data
+        return rq.List.parse_binary_value(self, data, display, length, format)
 
 # TODO: This struct is part of the RENDER extension and should be moved there
 # if/when that extension is added to python-xlib.
@@ -335,14 +342,14 @@ class GetScreenInfo(rq.ReplyRequest):
         rq.Window('root'),
         rq.Card32('timestamp'),
         rq.Card32('config_timestamp'),
-        rq.LengthOf('sizes', 2),
+        rq.LengthOf(['sizes', 'rates'], 2),
         rq.Card16('size_id'),
         rq.Card16('rotation'),
         rq.Card16('rate'), # added in version 1.1
         rq.Card16('n_rate_ents'), # XCB's protocol description disagrees with the X headers on this; ignoring.
         rq.Pad(2),
         rq.List('sizes', RandR_ScreenSizes),
-        #rq.List('rates', RandR_Rates) #FIXME: Why does uncommenting this cause an error?
+        _RatesList('rates', RandR_Rates),
         )
 
 def get_screen_info(self):
