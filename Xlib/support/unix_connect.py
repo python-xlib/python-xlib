@@ -150,7 +150,7 @@ def new_get_auth(sock, dname, protocol, host, dno):
         family = xauth.FamilyLocal
         addr = socket.gethostname()
 
-    elif protocol == 'tcp':
+    elif protocol == 'tcp' or (protocol is None and host and host != 'unix'):
         family = xauth.FamilyInternet
 
         # Convert the prettyprinted IP number into 4-octet string.
